@@ -2,7 +2,8 @@
 
 すべてのデータはユーザーごとに `users/{uid}/` 配下に隔離される。Firestoreセキュリティルール
 （[firestore.rules](../firestore.rules)）により、本人（`request.auth.uid == userId`）のみが
-読み書き可能。
+読み書き可能。例外として、らいと専用ユーザーだけは持ち主の `tasks` の新規作成（形を `addTask` と同じに制限）と、
+`projects` の読み取りができる（`isRaito` / `isValidRaitoTask`）。
 
 マイグレーション機構は無いスキーマレスな運用のため、新フィールドを追加する際は
 「未設定時のデフォルト解釈」をコード側（読み取り時）で必ず定義すること。
@@ -20,6 +21,7 @@
 | `repeat` | object | `{ type: "none"\|"weekly"\|"interval", days: number[], interval: number }`。完了時に次回分を自動生成する条件判定に使う（[js/tasks.js](../js/tasks.js)） |
 | `createdAt` | Timestamp | サーバータイムスタンプ |
 | `updatedAt` | Timestamp | サーバータイムスタンプ。`updateTask()`が呼ばれるたびに更新 |
+| `sourceId` | string（任意） | らいとの受け口（[tools/raito-intake](../tools/raito-intake/README.md)）で登録したタスクだけに付く、重複防止用の呼び出し元ID。アプリは読まない。このときドキュメントIDは `src_` + sha256(sourceId) の先頭40桁になる |
 
 補足: READMEに記載の `time`, `duration`, `location`, `autoResetDate` は初期設計時のフィールド案で、
 現行の [js/db.js](../js/db.js) / [js/app.js](../js/app.js) の実装では使われていない

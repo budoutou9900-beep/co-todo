@@ -99,7 +99,8 @@ Google Cloud Console 側でリダイレクト先の登録が必要です。
 │   ├── theme-boot.js          起動時に前回のテーマを描画前に当てる（ちらつき防止）
 │   ├── theme-images.js        着せ替えの画像スロット（端末のIndexedDBに保存）
 │   └── app.js                  画面制御・儀式モード・ボトムシート・イベント管理
-└── icons/                PWAアイコン・favicon・ヘッダーロゴ（header-logo.png）
+├── icons/                PWAアイコン・favicon・ヘッダーロゴ（header-logo.png）
+└── tools/raito-intake/   AI秘書「らいと」用のタスク受け口スクリプト（Hosting配信対象外。使い方は同フォルダのREADME）
 ```
 
 ## データモデル（Firestore）

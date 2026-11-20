@@ -106,6 +106,12 @@ firebase deploy --only hosting
 - **着せ替えの画像は IndexedDB だけに保存し、CSSの背景に `blob:` URL で出している**: CSP の `img-src` に
   `blob:` が無いと本番だけ画像が出ない（ローカルでは再現しない）。キャラクター画像をリポジトリやHostingに
   置くのは禁止（サンプル・プレースホルダーとしても）。
+- **らいとの受け口は Firestore ルールが唯一の防御**: [tools/raito-intake/](tools/raito-intake/README.md) は
+  Spark プランのため Functions を使わず、らいと専用ユーザーで REST から直接書く。`firestore.rules` の
+  `isValidRaitoTask` は `addTask` のドキュメントの形を縛っているので、タスクに新しい必須フィールドを足すときは
+  ここも合わせる（キーを `hasOnly` で制限しているので、スクリプト側だけ変えると拒否される）。
+  ルール内の持ち主・らいとのUIDは秘密ではない。Node のスクリプトで fetch の直後に
+  `process.exit()` を呼ぶと、Windows では libuv のアサーションで落ちる。`process.exitCode` を立てて自然終了させること。
 - **`desktop/start.bat` は日本語を書かない（ASCII＋CRLF）**: UTF-8の日本語をcmdがCP932で読み、
   `if` ブロックが壊れて毎回 `npm install` が走っていた。
 

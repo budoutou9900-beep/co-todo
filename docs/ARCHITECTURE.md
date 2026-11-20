@@ -189,13 +189,29 @@ Open-Meteo APIに直接リクエストする（サーバーを経由しない・
   `<meta name="theme-color">` を当てる。CSPでインラインscriptを許可していないので外部ファイル。
   stylesheet の後に置いているのは、CSS適用済みの `--bg` を読んでステータスバー色を合わせるため。
 
+## らいと（AI秘書）の受け口（`tools/raito-intake/`）
+
+Sparkプランのまま外部からタスクを登録するため、Cloud Functions は使わず、呼び出し側で動くNodeスクリプトにしている
+（Functions は Blaze プランが必要）。サーバー側の検証は Firestore ルールが担う。
+
+1. らいと専用の Firebase Auth ユーザー（メール/パスワード）で `signInWithPassword`（Identity Toolkit REST）。
+   このパスワードが受け口の共有シークレット。
+2. 持ち主の `projects` を読み、プロジェクト名を `projectId` に解決（アプリの `findProjectByName` と同じ照合）。
+3. `sourceId` があれば `src_<sha256>` のIDで単体 GET し、あればスキップ。
+4. `documents:commit` で `currentDocument.exists=false` を付けて作成し、`createdAt`/`updatedAt` は
+   `REQUEST_TIME` 変換で入れる（クライアントの `serverTimestamp()` 相当）。
+
+`firestore.rules` では、らいとのUIDと持ち主のUIDを直書きしたうえで、ドキュメントのキーと型を `addTask` の形に縛っている。
+`projectId` は実在チェックもする。許しているのはタスクの create と src_ID の get、projects の read だけ。
+アプリ本体のコードには手を入れていない。
+
 ## デプロイ・配信
 
 - **Firebase Hosting**を使用（GitHub Pagesは`authDomain`が別ドメインになりiOSのITPで
   ログインループが発生するため不採用。詳細は[README.md](../README.md)）。
 - **配信対象**: `firebase.json` は `"public": "."`（プロジェクトフォルダ全体）なので、`ignore` で
   アプリ本体（`index.html`・`manifest.json`・`sw.js`・`css/`・`js/`・`icons/`）以外を除外している。
-  ルート直下の画像・zip・動画・Markdown などは拡張子で、`docs/`・`desktop/`・プロモ動画素材は
+  ルート直下の画像・zip・動画・Markdown などは拡張子で、`docs/`・`desktop/`・`tools/`・プロモ動画素材は
   フォルダごと除外。
 - **Service Worker**（[sw.js](../sw.js)）: `index.html`はnavigateリクエスト時にネットワーク優先
   ＋オフライン時のみキャッシュフォールバック。JS/CSSもネットワーク優先（開発中の変更を

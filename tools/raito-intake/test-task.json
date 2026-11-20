@@ -1,0 +1,11 @@
+{
+  "tasks": [
+    {
+      "title": "テスト：らいと受け口の動作確認（消してOK）",
+      "date": "2026-11-20",
+      "project": "存在しないプロジェクト名",
+      "priority": "today",
+      "sourceId": "raito-intake-test-001"
+    }
+  ]
+}
