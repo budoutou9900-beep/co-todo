@@ -72,7 +72,7 @@ node tools/raito-intake/add-tasks.mjs tasks.json
 |---|---|---|
 | `title` | ○ | 前後の空白は除去。1〜200文字 |
 | `date` | | `YYYY-MM-DD`。省略/`null` で日付なし。形式違いはそのタスクだけエラー |
-| `project` | | プロジェクト名。アプリと同じく大文字小文字を無視した完全一致で `projectId` に解決する。見つからなければ `projectId: null` で登録し、`warning` を返す（取り込みリンクと違い、プロジェクトの新規作成はしない） |
+| `project` | | プロジェクト名。アプリと同じく前後の空白と大文字小文字を無視した完全一致で `projectId` に解決する。見つからなければ `projectId: null` で登録し、`warning` を返す（取り込みリンクと違い、プロジェクトの新規作成はしない） |
 | `priority` | | `"today"`（既定）か `"extra"`（＋α）。それ以外の値はエラー |
 | `sourceId` | | 重複防止用のID（200文字まで）。同じ `sourceId` のタスクが既にあればスキップする。アプリでそのタスクを削除したあとに同じ `sourceId` を送ると、もう一度登録される |
 

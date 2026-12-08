@@ -123,7 +123,7 @@ async function listProjects(token, ownerUid) {
 // app.js の findProjectByName と同じく、大文字小文字を無視した完全一致。
 // 既存の取り込みリンクは見つからない名前のプロジェクトを新規作成するが、受け口では作らず null にする。
 function findProjectByName(projects, name) {
-  return projects.find((p) => p.title.toLowerCase() === name.toLowerCase()) ?? null;
+  return projects.find((p) => p.title.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
 }
 
 // sourceId を決め打ちのドキュメントIDにして重複を防ぐ（同じ sourceId → 同じID）。

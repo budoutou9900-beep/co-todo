@@ -212,7 +212,7 @@ export function renderWeekView(tasks, weekStart, projects = [], eventsByDate = {
         <div class="week-task-row" data-task-id="${t.id}">
           <div class="week-task-dot" style="background:${color}"></div>
           <div class="week-task-title" style="${titleColor}">${escapeHtml(t.title)}</div>
-          ${projLabel ? `<span class="week-task-proj" style="color:${color}">${projLabel}</span>` : ""}
+          ${projLabel ? `<span class="week-task-proj proj-name" style="color:${color}">${projLabel}</span>` : ""}
         </div>`;
       })
       .join("");
@@ -266,7 +266,7 @@ function renderWeekViewRd(tasks, dayOrder, projectMap, eventsByDate, weatherByDa
         <div class="week-task-row" data-task-id="${t.id}" style="--pc:${themedColor(colorForTask(t, projectMap))}">
           <div class="week-task-dot"></div>
           <div class="week-task-title">${escapeHtml(t.title)}</div>
-          ${project ? `<span class="week-task-proj">${escapeHtml(project.title)}</span>` : ""}
+          ${project ? `<span class="week-task-proj proj-name">${escapeHtml(project.title)}</span>` : ""}
         </div>`;
       })
       .join("");

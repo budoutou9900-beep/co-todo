@@ -365,6 +365,12 @@ body.dragging-task .task-row[data-task-id], body.dragging-task .subtask-row[data
 .week-group-card-events { margin-left: 0; margin-bottom: 6px; }
 .week-task-row { padding: 10px 13px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(var(--line-rgb), 0.04); cursor: pointer; }
 .week-task-proj { font-size: 10.5px; font-weight: 500; flex-shrink: 0; max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* タスク行の右に出すプロジェクト名: 1行6文字（全角）で折り返し、2行を超えたら…で切る。
+   予定の時刻ラベルも .task-proj-chip / .rd-label を使うので、プロジェクト名にだけ付けるクラスにしている */
+.proj-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; max-width: 6em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* チップは border-box で左右paddingが8pxずつあるので、文字6つ分＋padding にする。2行になったときに
+   99px の角丸だと潰れた楕円になるため、1行ならピル・2行なら角丸四角に見える 8px にする */
+.task-proj-chip.proj-name { max-width: calc(6em + 16px); border-radius: 8px; }
 .week-task-row:last-child { border-bottom: none; }
 .week-task-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .week-event-row { border-bottom-color: rgba(var(--line-rgb), 0.03); }
@@ -465,6 +471,10 @@ body.dragging-task .task-row[data-task-id], body.dragging-task .subtask-row[data
 .confirm-btn-delete { width: 100%; padding: 14px; border-radius: 13px; background: rgba(var(--danger-rgb), 0.15); border: 1px solid rgba(var(--danger-rgb), 0.35); color: var(--danger); font-size: 15px; font-weight: 600; cursor: pointer; margin-bottom: 10px; }
 .confirm-btn-primary { background: rgba(var(--accent-rgb), 0.18); border-color: rgba(var(--accent-rgb), 0.4); color: var(--accent-hi); }
 .confirm-btn-primary:disabled { opacity: 0.4; cursor: default; }
+/* プロジェクト色の選択パレット（背景色はデータとしての色なのでインラインで渡す） */
+.color-pick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 14px 0 20px; justify-items: center; }
+.color-pick { width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.color-pick.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
 .confirm-btn-cancel { width: 100%; padding: 14px; border-radius: 13px; background: rgba(var(--text-rgb), 0.06); border: none; color: rgba(var(--text-rgb), 0.6); font-size: 15px; cursor: pointer; }
 .add-project-input { width: 100%; background: var(--surface3); border: 1px solid var(--border); border-radius: 13px; padding: 13px 15px; }
 @keyframes slideup { from { transform: translateY(100%); } to { transform: translateY(0); } }

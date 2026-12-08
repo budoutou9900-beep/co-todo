@@ -70,7 +70,10 @@ export async function addProject(projectData) {
 
 export async function updateProject(projectId, changes) {
   const ref = doc(db, "users", uid(), "projects", projectId);
-  await updateDoc(ref, changes);
+  // 色が勝手に変わったという報告の切り分け用に、色を変えた時刻だけ記録しておく
+  // （updatedAt にすると開閉のたびに上書きされて追えない）
+  const extra = "color" in changes ? { colorUpdatedAt: serverTimestamp() } : {};
+  await updateDoc(ref, { ...changes, ...extra });
 }
 
 export async function deleteProject(projectId) {

@@ -88,7 +88,7 @@ Google Cloud Console 側でリダイレクト先の登録が必要です。
 │   ├── auth.js              Googleログイン/ログアウト・認証状態監視
 │   ├── db.js                 Firestore CRUD・リアルタイム同期
 │   ├── tasks.js              繰り返しタスクのロジック・日付リセット
-│   ├── calendar.js           週ストリップ・今週ビューの描画
+│   ├── calendar.js           週ストリップ・カレンダータブ（月カレンダー＋7日間リスト）の描画
 │   ├── calendar-sync.js      Google Calendar API（読み取り専用）との連携
 │   ├── weather-sync.js       Open-Meteoの天気予報API連携（傘リマインダー）
 │   ├── timeline.js           今日のタイムライン描画

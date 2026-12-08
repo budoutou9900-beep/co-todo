@@ -463,6 +463,12 @@ function headerDateHtml(dateStr) {
   return `${d.getMonth() + 1}月${d.getDate()}日<span class="rd-title-dow">${"日月火水木金土"[d.getDay()]}曜日</span>`;
 }
 
+// 並び替えモードの切り替えピル（今日タブと、カレンダータブの日付詳細で共用）
+function reorderChipHtml() {
+  const label = state.reorderMode ? "完了" : isRedesignTheme() ? "並び替え" : "↕ 並び替え";
+  return `<div id="reorder-toggle" class="cal-chip reorder-chip${state.reorderMode ? " on" : ""}">${label}</div>`;
+}
+
 function renderTodayScreen() {
   const dayTasks = state.tasks.filter((t) => t.date === state.selectedDate);
   const doneN = dayTasks.filter((t) => t.done).length;
@@ -512,9 +518,7 @@ function renderTodayScreen() {
       <div class="timeline-label-row">
         <div class="timeline-label">タイムライン</div>
         <div class="timeline-tools" style="display:flex;align-items:center;gap:10px">
-          <div id="reorder-toggle" class="cal-chip reorder-chip${state.reorderMode ? " on" : ""}">${
-            state.reorderMode ? "完了" : rd ? "並び替え" : "↕ 並び替え"
-          }</div>
+          ${reorderChipHtml()}
           ${calChip}
           ${weatherChip}
           ${rd ? "" : `<div class="timeline-done">${doneN} / ${dayTasks.length} 完了</div>`}
@@ -558,7 +562,10 @@ function renderWeekScreen() {
       </div>
       <div class="timeline-label-row">
         <div class="timeline-label">タイムライン</div>
-        <div class="timeline-done">${doneN} / ${dayTasks.length} 完了</div>
+        <div class="timeline-tools" style="display:flex;align-items:center;gap:10px">
+          ${reorderChipHtml()}
+          <div class="timeline-done">${doneN} / ${dayTasks.length} 完了</div>
+        </div>
       </div>
       <div class="task-list-pad">${renderTodayTimeline(dayTasks, events, state.projects, state.doneCollapsed)}</div>`;
   } else {
@@ -567,10 +574,12 @@ function renderWeekScreen() {
         ${html || '<div class="empty-state">該当するタスクはありません</div>'}
       </div>`;
   }
+  // 並び替えモードは日付詳細を開いているときだけ有効（.reorder-mode でドラッグハンドルが出る）
+  const reorder = state.reorderMode && state.weekDetailDate;
   return `
-    <div class="screen">
+    <div class="screen${reorder ? " reorder-mode" : ""}">
       <div class="screen-header" style="padding-bottom:12px">
-        <div class="eyebrow muted">${isRedesignTheme() ? "今週" : "THIS WEEK"}</div>
+        <div class="eyebrow muted">${isRedesignTheme() ? "カレンダー" : "CALENDAR"}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-end">
           <div class="title-md">${rangeLabel}</div>
           <div style="font-size:11.5px;color:rgba(var(--text-rgb),0.32)">${total}件</div>
@@ -765,6 +774,7 @@ function wireScreenEvents() {
   if (weekDetailClose)
     weekDetailClose.addEventListener("click", () => {
       state.weekDetailDate = null;
+      state.reorderMode = false;
       renderScreen();
     });
   // today: 完了済みセクションの開閉
@@ -806,6 +816,8 @@ function wireScreenEvents() {
     el.addEventListener("click", () => {
       const d = el.dataset.date;
       state.weekDetailDate = state.weekDetailDate === d ? null : d;
+      // 別の日に切り替えたら並び替えモードは解除する（開いたまま気づかずスワイプ削除が効かない状態を残さない）
+      state.reorderMode = false;
       renderScreen();
     });
   });
@@ -838,17 +850,13 @@ function wireScreenEvents() {
       if (p) openProjectModal(p);
     });
   });
-  // projects: 色の見本をタップすると別の色にランダムで変える
+  // projects: 色の見本をタップするとパレットを開く。以前はタップ即ランダム変更だったが、
+  // 開閉や締切をタップするついでに触れて「いつの間にか色が変わる」原因になっていたので選択式にした
   $$("[data-shuffle-color]").forEach((el) => {
     el.addEventListener("click", (e) => {
       e.stopPropagation();
-      const id = el.dataset.shuffleColor;
-      const p = state.projects.find((x) => x.id === id);
-      if (!p) return;
-      updateProject(id, { color: pickProjectColor(p.color) }).catch((err) => {
-        console.error("色の変更に失敗:", err);
-        flash("色の変更に失敗しました");
-      });
+      const p = state.projects.find((x) => x.id === el.dataset.shuffleColor);
+      if (p) openProjectColorPicker(p);
     });
   });
   // projects: 小タスク = タップで編集、チェックだけ完了トグル
@@ -893,7 +901,7 @@ function wireScreenEvents() {
         return { priority: p };
       };
       // 並び替えモード中はハンドルでの即ドラッグ＋スワイプ削除なし（誤削除防止）
-      const reorder = state.reorderMode && state.view === "today";
+      const reorder = state.reorderMode && (state.view === "today" || (state.view === "week" && !!state.weekDetailDate));
       attachDragSort(
         pad,
         (id) => state.tasks.find((t) => t.id === id),
@@ -1158,6 +1166,35 @@ function openProjectModal(existingProject = null) {
   titleInput.focus();
 }
 
+function openProjectColorPicker(project) {
+  const overlay = document.createElement("div");
+  overlay.className = "confirm-overlay";
+  const swatches = PROJECT_COLORS.map(
+    (c) =>
+      `<button class="color-pick${c === project.color ? " on" : ""}" data-pick-color="${c}" style="background:${themedColor(c)}" aria-label="${c}"></button>`
+  ).join("");
+  overlay.innerHTML = `
+    <div class="confirm-sheet">
+      <div class="confirm-title">「${escapeHtml(project.title)}」の色</div>
+      <div class="color-pick-grid">${swatches}</div>
+      <button class="confirm-btn-cancel">キャンセル</button>
+    </div>`;
+  overlay.querySelectorAll("[data-pick-color]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      overlay.remove();
+      const color = btn.dataset.pickColor;
+      if (color === project.color) return;
+      updateProject(project.id, { color }).catch((err) => {
+        console.error("色の変更に失敗:", err);
+        flash("色の変更に失敗しました");
+      });
+    });
+  });
+  overlay.querySelector(".confirm-btn-cancel").addEventListener("click", () => overlay.remove());
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+  document.getElementById("app-root").appendChild(overlay);
+}
+
 // ---------- AIタスク一括追加 ----------
 // AIチャット等で生成させたJSON配列（「タスクコード」）を貼り付けると複数タスクをまとめて
 // 作成できる機能。フォーマットは [{ title, date?, project?, priority? }, ...] か、
@@ -1231,8 +1268,11 @@ function openBulkAddModal() {
 }
 
 // parseBulkTasks の結果をFirestoreに登録する（一括追加モーダルと取り込みリンクで共用）
+// 前後の空白違い（"Buto-do " など）で別プロジェクトが作られ、同名で色違いのプロジェクトが
+// 増えるのを防ぐため、比較は trim してから行う
+const projectNameKey = (name) => name.trim().toLowerCase();
 function findProjectByName(name) {
-  return name ? state.projects.find((p) => p.title.toLowerCase() === name.toLowerCase()) : null;
+  return name ? state.projects.find((p) => projectNameKey(p.title) === projectNameKey(name)) : null;
 }
 
 // 未作成のプロジェクト名は先にまとめて作成する。同名（大文字小文字違い含む）は1つにまとめ、
@@ -1242,7 +1282,7 @@ async function ensureProjectsByName(tasks) {
   const createdColors = [];
   for (const t of tasks) {
     if (!t.project) continue;
-    const key = t.project.toLowerCase();
+    const key = projectNameKey(t.project);
     if (ids.has(key)) continue;
     const existing = findProjectByName(t.project);
     if (existing) {
@@ -1250,7 +1290,7 @@ async function ensureProjectsByName(tasks) {
       continue;
     }
     const color = pickProjectColor(null, createdColors);
-    const ref = await addProject({ title: t.project, color, dueDate: null, open: true });
+    const ref = await addProject({ title: t.project.trim(), color, dueDate: null, open: true });
     ids.set(key, ref.id);
     createdColors.push(color);
   }
