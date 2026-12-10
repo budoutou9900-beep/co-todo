@@ -11,7 +11,7 @@ import {
 } from "./utils.js";
 import { RAIN_THRESHOLD } from "./weather-sync.js";
 import { isRedesignTheme, themedColor } from "./themes.js";
-import { rdCalIcon } from "./timeline.js";
+import { rdCalIcon, orderDayItems } from "./timeline.js";
 
 const NEUTRAL = "#5a5a72";
 const EVENT_COLOR_FALLBACK = "#6b7a99"; // カレンダー色が取得できない場合のフォールバック
@@ -188,37 +188,33 @@ export function renderWeekView(tasks, weekStart, projects = [], eventsByDate = {
         : "";
     // Googleカレンダー予定はタスクと見分けがつくよう、丸ドットではなくカレンダーアイコン＋
     // 専用の背景トーン（.week-event-row）で区別する（today.jsのrenderCalEventCardと同系統）。
-    const eventRows = dayEvents
-      .map((ev) => {
-        const rgb = ev.color ? hexToRgb(ev.color).join(",") : EVENT_COLOR_FALLBACK_RGB;
-        return `
+    const eventRow = (ev) => {
+      const rgb = ev.color ? hexToRgb(ev.color).join(",") : EVENT_COLOR_FALLBACK_RGB;
+      return `
         <div class="week-task-row week-event-row" style="cursor:default;background:rgba(${rgb},0.08)">
           <div class="week-event-icon" style="background:rgba(${rgb},0.18)">
             <svg width="10" height="10" viewBox="0 0 22 22" fill="none"><rect x="3" y="5" width="16" height="14" rx="2" stroke="rgb(${rgb})" stroke-width="1.8"/><path d="M3 9h16M8 3v4M14 3v4" stroke="rgb(${rgb})" stroke-width="1.8" stroke-linecap="round"/></svg>
           </div>
           <div class="week-task-title" style="color:var(--text)">${escapeHtml(ev.summary)}</div>
         </div>`;
-      })
-      .join("");
-    const rows = dayTasks
-      .map((t) => {
-        const color = colorForTask(t, projectMap);
-        const titleColor = t.done
-          ? "color:rgba(var(--text-rgb),0.4);text-decoration:line-through"
-          : "color:var(--text)";
-        const project = t.projectId ? projectMap.get(t.projectId) : null;
-        const projLabel = project ? escapeHtml(project.title) : "";
-        return `
+    };
+    const taskRow = (t) => {
+      const color = colorForTask(t, projectMap);
+      const project = t.projectId ? projectMap.get(t.projectId) : null;
+      const projLabel = project ? escapeHtml(project.title) : "";
+      return `
         <div class="week-task-row" data-task-id="${t.id}">
           <div class="week-task-dot" style="background:${color}"></div>
-          <div class="week-task-title" style="${titleColor}">${escapeHtml(t.title)}</div>
+          <div class="week-task-title" style="color:var(--text)">${escapeHtml(t.title)}</div>
           ${projLabel ? `<span class="week-task-proj proj-name" style="color:${color}">${projLabel}</span>` : ""}
         </div>`;
-      })
+    };
+    // 予定とタスクは日付詳細（タイムライン）での並び替え結果と同じ順に1枚のカードへ混在させる
+    // （以前は予定カード→タスクカードの2枚に分けていて、予定の間に置いたタスクも下にまとまっていた）。
+    const rows = orderDayItems(dayTasks, dayEvents)
+      .map((it) => (it.kind === "cal" ? eventRow(it.data) : taskRow(it.data)))
       .join("");
-    // 予定は左端まで広げ、タスクだけインデントを付けて視覚的に区別する（別カードに分割）。
-    const eventsCard = eventRows ? `<div class="week-group-card week-group-card-events">${eventRows}</div>` : "";
-    const tasksCard = rows ? `<div class="week-group-card">${rows}</div>` : "";
+    const card = `<div class="week-group-card week-group-card-mixed">${rows}</div>`;
     html += `
       <div class="week-group">
         <div class="week-group-label-row">
@@ -226,8 +222,7 @@ export function renderWeekView(tasks, weekStart, projects = [], eventsByDate = {
           ${umbrellaBadge}
           ${isToday ? '<div class="today-badge">TODAY</div>' : ""}
         </div>
-        ${eventsCard}
-        ${tasksCard}
+        ${card}
       </div>`;
   }
   return { html, total, empty: total === 0 };
@@ -250,28 +245,24 @@ function renderWeekViewRd(tasks, dayOrder, projectMap, eventsByDate, weatherByDa
       forecast && forecast.precipProb >= RAIN_THRESHOLD
         ? `<span class="umbrella-badge" title="降水確率${forecast.precipProb}%">☂</span>`
         : "";
-    const eventRows = dayEvents
-      .map(
-        (ev) => `
-        <div class="week-task-row week-event-row" style="cursor:default;--pc:${ev.color ? themedColor(ev.color) : "var(--cal)"}">
+    const rows = orderDayItems(dayTasks, dayEvents)
+      .map(({ kind, data }) => {
+        if (kind === "cal")
+          return `
+        <div class="week-task-row week-event-row" style="cursor:default;--pc:${data.color ? themedColor(data.color) : "var(--cal)"}">
           ${rdCalIcon()}
-          <div class="week-task-title">${escapeHtml(ev.summary)}</div>
-        </div>`
-      )
-      .join("");
-    const rows = dayTasks
-      .map((t) => {
-        const project = t.projectId ? projectMap.get(t.projectId) : null;
+          <div class="week-task-title">${escapeHtml(data.summary)}</div>
+        </div>`;
+        const project = data.projectId ? projectMap.get(data.projectId) : null;
         return `
-        <div class="week-task-row" data-task-id="${t.id}" style="--pc:${themedColor(colorForTask(t, projectMap))}">
+        <div class="week-task-row" data-task-id="${data.id}" style="--pc:${themedColor(colorForTask(data, projectMap))}">
           <div class="week-task-dot"></div>
-          <div class="week-task-title">${escapeHtml(t.title)}</div>
+          <div class="week-task-title">${escapeHtml(data.title)}</div>
           ${project ? `<span class="week-task-proj proj-name">${escapeHtml(project.title)}</span>` : ""}
         </div>`;
       })
       .join("");
-    const eventsCard = eventRows ? `<div class="week-group-card week-group-card-events">${eventRows}</div>` : "";
-    const tasksCard = rows ? `<div class="week-group-card">${rows}</div>` : "";
+    const card = `<div class="week-group-card week-group-card-mixed">${rows}</div>`;
     html += `
       <div class="week-group">
         <div class="week-group-label-row">
@@ -280,8 +271,7 @@ function renderWeekViewRd(tasks, dayOrder, projectMap, eventsByDate, weatherByDa
           ${umbrellaBadge}
           ${isToday ? '<span class="today-badge">今日</span>' : ""}
         </div>
-        ${eventsCard}
-        ${tasksCard}
+        ${card}
       </div>`;
   }
   return { html, total, empty: total === 0 };

@@ -127,6 +127,21 @@ function renderCalEventCard(ev) {
       </div>`;
 }
 
+// 1日分の未完了タスクと予定を、タイムラインと同じ順（予定と「今日中」タスクをソートキーで混在 →
+// +αタスク）に並べた [{ kind: "cal" | "task", data }] を返す。今週ビューも日付詳細での並び替え結果を
+// そのまま反映できるよう、この順序の決め方を共有している。
+export function orderDayItems(undoneTasks, calEvents = []) {
+  const merged = [
+    ...calEvents.map((ev) => ({ kind: "cal", key: calSortKey(ev), data: ev })),
+    ...undoneTasks.filter((t) => t.priority !== "extra").map((t) => ({ kind: "task", key: taskSortKey(t), data: t })),
+  ].sort((a, b) => a.key - b.key);
+  const extras = undoneTasks
+    .filter((t) => t.priority === "extra")
+    .sort((a, b) => taskSortKey(a) - taskSortKey(b))
+    .map((t) => ({ kind: "task", data: t }));
+  return [...merged, ...extras];
+}
+
 export function repeatToLabel(repeat) {
   if (!repeat || repeat.type === "none") return null;
   if (repeat.type === "interval") return `${repeat.interval}日ごと`;
