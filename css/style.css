@@ -450,6 +450,7 @@ body.dragging-task .task-row[data-task-id], body.dragging-task .subtask-row[data
 .field-box-val { font-size: 14px; font-weight: 500; }
 .field-tappable { background: var(--surface3); border-radius: 13px; padding: 13px 15px; margin-bottom: 9px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
 .field-box-val-sm { font-size: 13.5px; color: rgba(var(--text-rgb), 0.7); }
+.field-repeat-on { color: var(--accent-hi); font-weight: 600; }
 .field-proj-row { display: flex; align-items: center; gap: 8px; }
 .proj-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
 .priority-toggle { display: flex; gap: 8px; margin-bottom: 9px; }
@@ -496,6 +497,10 @@ body.dragging-task .task-row[data-task-id], body.dragging-task .subtask-row[data
 .picker-row { display: flex; align-items: center; gap: 10px; padding: 13px 6px; border-radius: 11px; cursor: pointer; }
 .picker-row:active { background: rgba(var(--line-rgb), 0.05); }
 .picker-row-active { background: rgba(var(--accent-rgb), 0.1); }
+/* 繰り返しピッカーの「毎週」を選んだときに開く曜日欄 */
+.repeat-weekly-panel { padding: 8px 6px 0; }
+.repeat-days { display: flex; gap: 6px; margin-bottom: 12px; }
+.repeat-day { min-width: 0; padding: 11px 0; font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .picker-row-label { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* toast */

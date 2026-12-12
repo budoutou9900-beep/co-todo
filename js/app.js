@@ -4,7 +4,7 @@ import { completeTask } from "./tasks.js";
 import { THEMES, resolveThemeId, applyTheme, availableThemes, isRedesignTheme, themedColor } from "./themes.js";
 import { loadSlotImages, saveSlotImage, deleteSlotImage } from "./theme-images.js";
 import { renderWeekView, renderMonthCalendar } from "./calendar.js";
-import { renderTodayTimeline, taskSortKey } from "./timeline.js";
+import { renderTodayTimeline, taskSortKey, repeatToLabel } from "./timeline.js";
 import { attachDragSort, detachDragSort, isDragActive } from "./drag.js";
 import { attachSwipeToDelete, detachAllSwipe, isSwipeActive } from "./swipe.js";
 import { isConnected, connectCalendar, disconnectCalendar, fetchEvents, fetchEventsRange, getLastFetchInfo } from "./calendar-sync.js";
@@ -1443,23 +1443,12 @@ function openImportModal() {
 }
 
 // ---------- bottom sheet (add/edit task) ----------
+// 繰り返しの選択肢。「毎週」は曜日も選ぶため、ピッカー側で別に扱う。
 const REPEAT_OPTIONS = [
-  { type: "none", label: "なし" },
-  { type: "weekly", label: "毎週金曜日", days: [5] },
-  { type: "interval", label: "3日ごと", interval: 3 },
-  { type: "interval", label: "毎日", interval: 1 },
+  { type: "none", days: [], interval: 0 },
+  { type: "interval", days: [], interval: 1 },
+  { type: "interval", days: [], interval: 3 },
 ];
-// REPEAT_OPTIONS は type が重複する（interval違いの「3日ごと」「毎日」）ため、
-// type だけでなく interval/days まで一致させて該当インデックスを特定する。
-function findRepeatOptionIndex(repeat) {
-  const type = repeat?.type || "none";
-  return REPEAT_OPTIONS.findIndex((r) => {
-    if (r.type !== type) return false;
-    if (type === "interval") return (r.interval || 0) === (repeat?.interval || 0);
-    if (type === "weekly") return JSON.stringify(r.days || []) === JSON.stringify(repeat?.days || []);
-    return true;
-  });
-}
 
 $("#open-sheet-btn").addEventListener("click", () => openSheet());
 $("#add-project-fab").addEventListener("click", () => openProjectModal());
@@ -1470,7 +1459,7 @@ function defaultDraft() {
   return {
     title: "",
     date: state.selectedDate,
-    repeatIndex: 0,
+    repeat: REPEAT_OPTIONS[0],
     projectIndex: 0,
     priority: "today",
   };
@@ -1489,7 +1478,8 @@ function openSheet(opts = {}) {
       draft: {
         title: t.title,
         date: t.date || state.selectedDate,
-        repeatIndex: Math.max(0, findRepeatOptionIndex(t.repeat)),
+        // 選択肢に無い設定（5日ごと等）も、編集して保存しただけで消えないようそのまま持つ
+        repeat: { type: t.repeat?.type || "none", days: t.repeat?.days || [], interval: t.repeat?.interval || 0 },
         projectIndex: t.projectId ? state.projects.findIndex((p) => p.id === t.projectId) + 1 : 0,
         priority: t.priority === "extra" ? "extra" : "today",
       },
@@ -1525,6 +1515,7 @@ function renderSheet(animate = false) {
   const projNames = ["なし", ...state.projects.map((p) => p.title)];
   const projColors = ["rgba(var(--line-rgb),0.25)", ...state.projects.map((p) => p.color)];
   const titleOk = d.title && d.title.trim();
+  const repeatLabel = repeatToLabel(d.repeat);
   c.innerHTML = `
     <div class="sheet-overlay${animate ? " animate-in" : ""}">
       <div class="sheet-backdrop" id="sheet-backdrop"></div>
@@ -1556,7 +1547,7 @@ function renderSheet(animate = false) {
           <div class="field-tappable" id="draft-repeat-box">
             <div>
               <div class="field-box-label">繰り返し</div>
-              <div class="field-box-val-sm">${REPEAT_OPTIONS[d.repeatIndex].label}</div>
+              <div class="field-box-val-sm${repeatLabel ? " field-repeat-on" : ""}">${repeatLabel || "なし"}</div>
             </div>
             <svg width="13" height="13" viewBox="0 0 12 12" fill="none"><path d="M2 6a4 4 0 014-4h2M10 6a4 4 0 01-4 4H4" style="stroke:rgba(var(--accent-rgb),0.6)" stroke-width="1.3" stroke-linecap="round"/><path d="M8 1l2 1.5-2 1.5M4 8L2 9.5 4 11" style="stroke:rgba(var(--accent-rgb),0.6)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
@@ -1596,10 +1587,7 @@ function wireSheetEvents() {
   $("#draft-date-input").addEventListener("change", (e) => {
     state.sheet.draft.date = e.target.value || null;
   });
-  $("#draft-repeat-box").addEventListener("click", () => {
-    state.sheet.draft.repeatIndex = (state.sheet.draft.repeatIndex + 1) % REPEAT_OPTIONS.length;
-    renderSheet();
-  });
+  $("#draft-repeat-box").addEventListener("click", openRepeatPicker);
   $("#draft-project-box").addEventListener("click", openProjectPicker);
   $$(".priority-opt").forEach((el) => {
     el.addEventListener("click", () => {
@@ -1661,6 +1649,84 @@ function openProjectPicker() {
   document.getElementById("app-root").appendChild(overlay);
 }
 
+// タスク編集シート内「繰り返し」欄のピッカー。以前はタップのたびに値が切り替わる方式で、
+// 欄に触れただけで意図せず繰り返しタスクになっていたため、一覧から選んだときだけ変わるようにした。
+function openRepeatPicker() {
+  const d = state.sheet.draft;
+  const current = d.repeat;
+  const isWeekly = current.type === "weekly";
+  // 「毎週」を初めて選ぶときは、タスクの日付の曜日を選択済みにしておく
+  const days = new Set(
+    isWeekly && current.days.length ? current.days : [new Date((d.date || todayStr()) + "T00:00:00").getDay()]
+  );
+  const overlay = document.createElement("div");
+  overlay.className = "confirm-overlay";
+  const rows = REPEAT_OPTIONS.map((r, i) => {
+    const active = r.type === current.type && r.interval === current.interval;
+    return `
+      <div class="picker-row${active ? " picker-row-active" : ""}" data-repeat-idx="${i}">
+        <div class="picker-row-label">${repeatToLabel(r) || "なし"}</div>
+      </div>`;
+  }).join("");
+  const dayButtons = ["日", "月", "火", "水", "木", "金", "土"]
+    .map((label, i) => `<button type="button" class="priority-opt repeat-day" data-repeat-day="${i}" aria-label="${label}曜日">${label}</button>`)
+    .join("");
+  overlay.innerHTML = `
+    <div class="confirm-sheet">
+      <div class="confirm-title">繰り返しを選択</div>
+      <div class="picker-list">
+        ${rows}
+        <div class="picker-row${isWeekly ? " picker-row-active" : ""}" data-repeat-weekly>
+          <div class="picker-row-label">毎週（曜日を選ぶ）</div>
+        </div>
+        <div class="repeat-weekly-panel" ${isWeekly ? "" : "hidden"}>
+          <div class="repeat-days">${dayButtons}</div>
+          <button type="button" class="confirm-btn-delete confirm-btn-primary" data-repeat-apply></button>
+        </div>
+      </div>
+      <button type="button" class="confirm-btn-cancel">キャンセル</button>
+    </div>`;
+
+  const choose = (repeat) => {
+    d.repeat = repeat;
+    overlay.remove();
+    renderSheet();
+  };
+  const weeklyRepeat = () => ({ type: "weekly", days: [...days].sort(), interval: 0 });
+  const applyBtn = overlay.querySelector("[data-repeat-apply]");
+  const refreshDays = () => {
+    overlay.querySelectorAll("[data-repeat-day]").forEach((el) => {
+      const on = days.has(Number(el.dataset.repeatDay));
+      el.classList.toggle("priority-opt-active", on);
+      el.setAttribute("aria-pressed", String(on));
+    });
+    applyBtn.disabled = days.size === 0;
+    applyBtn.textContent = days.size ? `${repeatToLabel(weeklyRepeat())}に設定` : "曜日を選んでください";
+  };
+  refreshDays();
+
+  overlay.querySelectorAll("[data-repeat-idx]").forEach((el) => {
+    el.addEventListener("click", () => choose(REPEAT_OPTIONS[Number(el.dataset.repeatIdx)]));
+  });
+  // 「毎週」は曜日欄を開くだけで、「設定」を押すまで確定しない
+  overlay.querySelector("[data-repeat-weekly]").addEventListener("click", () => {
+    const panel = overlay.querySelector(".repeat-weekly-panel");
+    panel.hidden = false;
+    panel.scrollIntoView({ block: "nearest" });
+  });
+  overlay.querySelectorAll("[data-repeat-day]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const day = Number(el.dataset.repeatDay);
+      if (!days.delete(day)) days.add(day);
+      refreshDays();
+    });
+  });
+  applyBtn.addEventListener("click", () => choose(weeklyRepeat()));
+  overlay.querySelector(".confirm-btn-cancel").addEventListener("click", () => overlay.remove());
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+  document.getElementById("app-root").appendChild(overlay);
+}
+
 // draftをFirestoreに書き込む。成功すればtrueを返す。
 async function commitDraft() {
   const d = state.sheet.draft;
@@ -1668,7 +1734,6 @@ async function commitDraft() {
     flash("タイトルを入力してください");
     return false;
   }
-  const repeatOpt = REPEAT_OPTIONS[d.repeatIndex];
   const projIdx = d.projectIndex;
   const projectId = projIdx > 0 ? state.projects[projIdx - 1].id : null;
   const payload = {
@@ -1676,11 +1741,7 @@ async function commitDraft() {
     date: d.date || null,
     projectId,
     priority: d.priority === "extra" ? "extra" : "today",
-    repeat: {
-      type: repeatOpt.type,
-      days: repeatOpt.days || [],
-      interval: repeatOpt.interval || 0,
-    },
+    repeat: d.repeat,
   };
   if (state.sheet.editingId) {
     await updateTask(state.sheet.editingId, payload);
@@ -1697,7 +1758,8 @@ async function saveDraftTask() {
 }
 
 // Enter キーで保存して連続入力。シートは閉じず、タイトルだけクリアして
-// 他のフィールド（日付・プロジェクト・繰り返し）は維持する。
+// 日付・プロジェクト・優先度は維持する。繰り返しだけは「なし」に戻す
+// （残すと、1件だけのつもりの設定が後続のタスク全部に付いてしまうため）。
 async function saveDraftAndContinue() {
   if (state.sheet.editingId) {
     // 編集モード中はEnterで通常保存（次へではなく確定）
@@ -1705,7 +1767,7 @@ async function saveDraftAndContinue() {
     return;
   }
   if (!(await commitDraft())) return;
-  state.sheet.draft = { ...state.sheet.draft, title: "" };
+  state.sheet.draft = { ...state.sheet.draft, title: "", repeat: REPEAT_OPTIONS[0] };
   renderSheet(); // animate-in なしで再描画
   $("#draft-title-input")?.focus();
 }

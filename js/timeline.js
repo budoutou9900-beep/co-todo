@@ -144,10 +144,10 @@ export function orderDayItems(undoneTasks, calEvents = []) {
 
 export function repeatToLabel(repeat) {
   if (!repeat || repeat.type === "none") return null;
-  if (repeat.type === "interval") return `${repeat.interval}日ごと`;
+  if (repeat.type === "interval") return repeat.interval === 1 ? "毎日" : `${repeat.interval}日ごと`;
   if (repeat.type === "weekly") {
     const dows = ["日", "月", "火", "水", "木", "金", "土"];
-    return (repeat.days || []).map((d) => dows[d]).join("・") + "曜";
+    return "毎週 " + (repeat.days || []).map((d) => dows[d]).join("・") + "曜";
   }
   return null;
 }

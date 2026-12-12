@@ -18,7 +18,7 @@
 | `order` | number | 並び替え用のソートキー。新規追加時は `Date.now()`。手動並び替え時は隣接2件の`order`の中間値に書き換える（挿入型ソート、[js/drag.js](../js/drag.js)参照） |
 | `priority` | `"today"` \| `"extra"` | 今日タブでの表示セクション。未設定時は`"today"`扱い |
 | `projectId` | string \| null | 紐づく `projects/{projectId}` のID |
-| `repeat` | object | `{ type: "none"\|"weekly"\|"interval", days: number[], interval: number }`。完了時に次回分を自動生成する条件判定に使う（[js/tasks.js](../js/tasks.js)） |
+| `repeat` | object | `{ type: "none"\|"weekly"\|"interval", days: number[], interval: number }`。`days` は曜日番号（0=日〜6=土、複数可）で `weekly` のときだけ使う。完了時に次回分を自動生成する条件判定に使う（[js/tasks.js](../js/tasks.js)） |
 | `createdAt` | Timestamp | サーバータイムスタンプ |
 | `updatedAt` | Timestamp | サーバータイムスタンプ。`updateTask()`が呼ばれるたびに更新 |
 | `sourceId` | string（任意） | らいとの受け口（[tools/raito-intake](../tools/raito-intake/README.md)）で登録したタスクだけに付く、重複防止用の呼び出し元ID。アプリは読まない。このときドキュメントIDは `src_` + sha256(sourceId) の先頭40桁になる |
